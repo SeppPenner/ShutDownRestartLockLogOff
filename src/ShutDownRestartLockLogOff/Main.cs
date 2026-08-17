@@ -15,6 +15,11 @@ namespace ShutDownRestartLockLogOff;
 public partial class Main : Form
 {
     /// <summary>
+    /// The handler that runs the power actions.
+    /// </summary>
+    private readonly PowerActionHandler powerActionHandler = new(new PowerService(), new MessageBoxErrorReporter());
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="Main"/> class.
     /// </summary>
     public Main()
@@ -23,28 +28,13 @@ public partial class Main : Form
     }
 
     /// <summary>
-    /// Locks the work station.
-    /// </summary>
-    [DllImport("user32")]
-    private static extern void LockWorkStation();
-
-    /// <summary>
-    /// Exits the window exceptions.
-    /// </summary>
-    /// <param name="uFlags">The flags.</param>
-    /// <param name="dwReason">The reason.</param>
-    /// <returns>A <see cref="bool"/> value indicating whether the exit process worked or not.</returns>
-    [DllImport("user32")]
-    private static extern bool ExitWindowsEx(uint uFlags, uint dwReason);
-
-    /// <summary>
     /// Handles the shutdown button click.
     /// </summary>
     /// <param name="sender">The sender.</param>
     /// <param name="e">The event args.</param>
     private void ShutdownButtonClick(object sender, EventArgs e)
     {
-        Process.Start("shutdown", "/s /t 0");
+        this.powerActionHandler.Handle(PowerAction.ShutDown);
     }
 
     /// <summary>
@@ -54,7 +44,7 @@ public partial class Main : Form
     /// <param name="e">The event args.</param>
     private void RestartButtonClick(object sender, EventArgs e)
     {
-        Process.Start("shutdown", "/r /t 0");
+        this.powerActionHandler.Handle(PowerAction.Restart);
     }
 
     /// <summary>
@@ -64,7 +54,7 @@ public partial class Main : Form
     /// <param name="e">The event args.</param>
     private void LogOffButtonClick(object sender, EventArgs e)
     {
-        ExitWindowsEx(0, 0);
+        this.powerActionHandler.Handle(PowerAction.LogOff);
     }
 
     /// <summary>
@@ -74,6 +64,6 @@ public partial class Main : Form
     /// <param name="e">The event args.</param>
     private void LockButtonClick(object sender, EventArgs e)
     {
-        LockWorkStation();
+        this.powerActionHandler.Handle(PowerAction.Lock);
     }
 }

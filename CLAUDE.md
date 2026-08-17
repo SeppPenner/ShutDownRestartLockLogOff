@@ -5,7 +5,7 @@
 ShutDownRestartLockLogOff is a Windows Forms example that shows the four ways to end a Windows
 session from C#: shut down, restart, log off and lock. It is an executable, **not** a library and
 **not** a NuGet package: no `GeneratePackageOnBuild`, no push script, no installer. Readers copy the
-call they need out of `Main.cs`.
+call they need out of `Services/PowerService.cs`.
 
 One solution `src/ShutDownRestartLockLogOff.sln` with exactly one project:
 
@@ -15,9 +15,18 @@ One solution `src/ShutDownRestartLockLogOff.sln` with exactly one project:
 Layout inside `src/ShutDownRestartLockLogOff`:
 
 - `Program.cs`: `Main` with `[STAThread]`, enables visual styles and runs the form.
-- `Main.cs`: the form. Four button handlers, one per action, plus the two `DllImport`
-  declarations `LockWorkStation` and `ExitWindowsEx`.
+- `Main.cs`: the form. Four button handlers, each one line, they only name a `PowerAction`.
 - `Main.Designer.cs` and `Main.resx`: designer generated, four buttons at fixed positions.
+- `Datatypes/PowerAction.cs`: the enumeration of the four actions.
+- `Services/IPowerService.cs` plus `Services/PowerService.cs`: the part that ends the session.
+  `Execute` dispatches on the `PowerAction`, `GetShutdownArguments` returns the shutdown.exe command
+  line, and the two `DllImport` declarations `LockWorkStation` and `ExitWindowsEx` plus their error
+  checks live here.
+- `Services/PowerActionHandler.cs`: runs one action and hands a failure to the `IErrorReporter`
+  instead of letting it escape into the message loop. It has no interface on purpose, nothing needs
+  to replace it, and it is the class the tests drive.
+- `Services/IErrorReporter.cs` plus `Services/MessageBoxErrorReporter.cs`: the failure dialog,
+  message and stack trace as text, `Error` as caption.
 - `GlobalUsings.cs`: all usings of the project.
 
 Repository root: `README.md` (the only user documentation), `Changelog.md`, `License.txt` (MIT),
@@ -81,14 +90,17 @@ Do not silently "clean up" these, they are existing behaviour:
   (`/s /t 0` and `/r /t 0`), log off and lock call user32 directly. That is not an inconsistency to
   be removed, it is what the example demonstrates: `shutdown.exe` can do the first two without any
   privilege handling, while there is no command line equivalent for locking.
-- **`ExitWindowsEx(0, 0)`.** The first `0` is `EWX_LOGOFF`, the second is `SHTDN_REASON_UNKNOWN`.
-  Neither constant is spelled out in the code, so the call reads like a magic number.
-- **The return values are ignored.** `ExitWindowsEx` returns `BOOL` and the result is dropped,
-  `LockWorkStation` is even declared as `void` although the API returns `BOOL`. Both calls fail
-  silently, and because neither `DllImport` sets `SetLastError`, the reason is not retrievable
-  either. A failing log off or lock looks exactly like a button that does nothing.
-- **No error handling at all.** `Process.Start` throws a `Win32Exception` if `shutdown.exe` cannot
-  be started. Nothing catches it, so the application dies with the unhandled exception dialog.
+- **`ExitWindowsEx` is called with two zeros.** `EWX_LOGOFF` and `SHTDN_REASON_UNKNOWN` are both
+  `0x00000000`, so the two constants in `PowerService` look pointless. They are not, they are the
+  only place where the call says what it does.
+- **Both user32 calls check their return value.** `ExitWindowsEx` and `LockWorkStation` return
+  `BOOL` and both `DllImport` declarations set `SetLastError`, a `false` becomes a `Win32Exception`
+  built from `Marshal.GetLastWin32Error()`. Up to version 1.0.7.0 the results were dropped and
+  `LockWorkStation` was even declared as `void`, so a refused log off or lock was indistinguishable
+  from a button that does nothing. Do not drop the checks again.
+- **`PowerActionHandler` catches `Exception`, not a specific type.** A `Win32Exception` from
+  `Process.Start` is the expected case, but an unhandled exception in a button handler kills the
+  application, and the user would never learn why the machine kept running.
 - **`Main.Designer.cs` is generated code.** Roslyn treats `*.Designer.cs` as generated, so the
   analyzer rules of the editorconfig do not apply there. That is why `Dispose` accesses
   `components` without `this.` while every other file qualifies. Do not "fix" the designer file to
