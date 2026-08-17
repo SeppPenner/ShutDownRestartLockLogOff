@@ -31,7 +31,7 @@ screenshots and no `.github` folder.
 dotnet build src/ShutDownRestartLockLogOff.sln -c Release
 ```
 
-- Single target framework `net9.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`,
+- Single target framework `net10.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`,
   but nothing in the repository publishes, so the property has no effect on a plain build.
 - All build properties live directly in `ShutDownRestartLockLogOff.csproj`. There is **no**
   `Directory.Build.props` in this repository.
