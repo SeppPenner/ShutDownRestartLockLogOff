@@ -7,10 +7,12 @@ session from C#: shut down, restart, log off and lock. It is an executable, **no
 **not** a NuGet package: no `GeneratePackageOnBuild`, no push script, no installer. Readers copy the
 call they need out of `Services/PowerService.cs`.
 
-One solution `src/ShutDownRestartLockLogOff.sln` with exactly one project:
+One solution `src/ShutDownRestartLockLogOff.sln` with exactly two projects:
 
 - `src/ShutDownRestartLockLogOff/ShutDownRestartLockLogOff.csproj`, `OutputType` `WinExe`,
   `UseWindowsForms`, no `StartupObject` because `Program.Main` is the only entry point.
+- `src/ShutDownRestartLockLogOff.Tests/ShutDownRestartLockLogOff.Tests.csproj`, MSTest, added in
+  version 1.0.8.0.
 
 Layout inside `src/ShutDownRestartLockLogOff`:
 
@@ -29,6 +31,18 @@ Layout inside `src/ShutDownRestartLockLogOff`:
   message and stack trace as text, `Error` as caption.
 - `GlobalUsings.cs`: all usings of the project.
 
+Layout inside `src/ShutDownRestartLockLogOff.Tests`:
+
+- `PowerActionHandlerTests.cs`: the action reaching the service, the reported failure and the silence
+  of a successful action.
+- `PowerServiceTests.cs`: the shutdown.exe command lines, the refusal for the two actions without a
+  command line equivalent and the guard clause against an undefined enumeration value. **No test may
+  call `PowerService.Execute` with a defined `PowerAction`**, it would end the session of the machine
+  running the tests. That is the reason for the split between `Execute` and the parts around it.
+- `Fakes/FakePowerService.cs` and `Fakes/FakeErrorReporter.cs`: they record instead of acting, one so
+  that the session survives, the other so that no message box waits for a click nobody gives.
+- `GlobalUsings.cs`: all usings of the test project.
+
 Repository root: `README.md` (the only user documentation), `Changelog.md`, `License.txt` (MIT),
 `.gitattributes`, `.gitignore` and below `src` the `.editorconfig` plus
 `ShutDownRestartLockLogOff.sln.DotSettings`. There is no `Updating.md`, no `HowToUse.md`, no
@@ -40,10 +54,16 @@ screenshots and no `.github` folder.
 dotnet build src/ShutDownRestartLockLogOff.sln -c Release
 ```
 
-- Single target framework `net10.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`,
-  but nothing in the repository publishes, so the property has no effect on a plain build.
-- All build properties live directly in `ShutDownRestartLockLogOff.csproj`. There is **no**
-  `Directory.Build.props` in this repository.
+```powershell
+dotnet test src/ShutDownRestartLockLogOff.sln -c Release
+```
+
+- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+  `RuntimeIdentifiers` is `win-x64` in the executable, but nothing in the repository publishes, so
+  the property has no effect on a plain build. The test project needs the same `-windows` framework
+  and `UseWindowsForms`, because it references a Windows Forms project.
+- All build properties live directly in the two `.csproj` files and are duplicated there. There is
+  **no** `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
   from restore included. A clean build reports zero warnings, keep it that way.
 - `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. Fix
@@ -56,10 +76,16 @@ dotnet build src/ShutDownRestartLockLogOff.sln -c Release
   data`), which `TreatWarningsAsErrors` turns into a build error. Then build with an explicit
   source: `dotnet build src/ShutDownRestartLockLogOff.sln --source https://api.nuget.org/v3/index.json`.
   The same applies to `dotnet list src/ShutDownRestartLockLogOff.sln package --outdated`, where the
-  option does not reach the implicit restore, so query nuget.org directly if it fails.
-- There are no tests in this repository, so a behaviour change is verified by starting the built
-  executable. The three dangerous buttons cannot be clicked during a check without ending the
-  session, that is why the form and the wiring are judged by the start and by reading the handlers.
+  option does not reach the implicit restore, so query nuget.org directly if it fails. `dotnet test`
+  has no `--source` option at all, run it with `--no-restore` after a build that restored.
+- Tests are MSTest, in the single test project `src/ShutDownRestartLockLogOff.Tests`, which follows
+  the same package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 11 tests,
+  they need no network, touch no file and leave the machine alone. Never claim a test run happened
+  without running it.
+- Beyond the tests, a behaviour change is verified by starting the built executable. None of the four
+  buttons can be clicked during a check without ending the session, so the form itself is judged by
+  the start.
 
 ## Code conventions
 
@@ -70,8 +96,8 @@ Follow the surrounding code, it is consistent throughout every file:
 - XML doc comments on every type and every member, private members and the `DllImport`
   declarations included, no exceptions.
 - `Nullable`, `ImplicitUsings` and `LangVersion latest` are enabled.
-- New `using` directives go into `GlobalUsings.cs`, inside the existing `#pragma warning disable
-  IDE0065` block, never at the top of a file. The editorconfig requires usings inside the namespace
+- New `using` directives go into the `GlobalUsings.cs` of the respective project, inside the existing
+  `#pragma warning disable IDE0065` block, never at the top of a file. The editorconfig requires usings inside the namespace
   (`csharp_using_directive_placement=inside_namespace:warning`), which global usings cannot satisfy,
   that is what the pragma is for. Do not add other pragmas. The comment text in that block is
   German because Visual Studio generated it, leave it alone.
@@ -107,7 +133,11 @@ Do not silently "clean up" these, they are existing behaviour:
   match the rest, the designer would write it back.
 - **The solution file is old.** Its header still says `Visual Studio Express 2012 for Windows
   Desktop` and it has neither a `VisualStudioVersion` line nor an `ExtensibilityGlobals` section
-  with a `SolutionGuid`. It works, and rewriting it produces a diff without a benefit.
+  with a `SolutionGuid`. It works, and rewriting it produces a diff without a benefit. The entry of
+  the test project was appended in that same old format, on purpose.
+- **No assembly metadata is set.** The project file has no `Company`, `Product` or `Authors`, so the
+  built executable reports `ShutDownRestartLockLogOff` as company, while every file header claims
+  `Hämmer Electronics`. Only `FileVersion` and `ProductVersion` are filled, by GitVersion.
 - **`Program.cs` configures the application by hand.** `Application.EnableVisualStyles()` and
   `Application.SetCompatibleTextRenderingDefault(false)` instead of the source generated
   `ApplicationConfiguration.Initialize()`. The generated variant would additionally need
