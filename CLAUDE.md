@@ -135,9 +135,13 @@ Do not silently "clean up" these, they are existing behaviour:
   Desktop` and it has neither a `VisualStudioVersion` line nor an `ExtensibilityGlobals` section
   with a `SolutionGuid`. It works, and rewriting it produces a diff without a benefit. The entry of
   the test project was appended in that same old format, on purpose.
-- **No assembly metadata is set.** The project file has no `Company`, `Product` or `Authors`, so the
-  built executable reports `ShutDownRestartLockLogOff` as company, while every file header claims
-  `Hämmer Electronics`. Only `FileVersion` and `ProductVersion` are filled, by GitVersion.
+- **`Company` is the only assembly metadata that is set.** It carries `Hämmer Electronics` with a
+  real umlaut, the same single property the sibling application `OneClickShutdown` uses. The
+  project file is UTF-8 **without** BOM, which is what XML assumes by default, so the umlaut is
+  the byte pair `C3 A4` in there. Check `FileVersionInfo.CompanyName` of the built executable after
+  touching the file, an editor saving it as Windows-1252 would turn the company into `HÃ¤mmer
+  Electronics`. `Product` stays the assembly name, `Copyright` and `Authors` are empty, and
+  `FileVersion` plus `ProductVersion` come from GitVersion.
 - **`Program.cs` configures the application by hand.** `Application.EnableVisualStyles()` and
   `Application.SetCompatibleTextRenderingDefault(false)` instead of the source generated
   `ApplicationConfiguration.Initialize()`. The generated variant would additionally need
