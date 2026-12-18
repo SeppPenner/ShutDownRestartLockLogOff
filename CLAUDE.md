@@ -58,7 +58,7 @@ dotnet build src/ShutDownRestartLockLogOff.sln -c Release
 dotnet test src/ShutDownRestartLockLogOff.sln -c Release
 ```
 
-- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+- Single target framework `net11.0-windows` in both projects, no multi-targeting.
   `RuntimeIdentifiers` is `win-x64` in the executable, but nothing in the repository publishes, so
   the property has no effect on a plain build. The test project needs the same `-windows` framework
   and `UseWindowsForms`, because it references a Windows Forms project.
